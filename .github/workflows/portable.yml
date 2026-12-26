@@ -1,0 +1,86 @@
+name: Portable Mac release
+on:
+  workflow_dispatch:
+    inputs:
+      build_id:
+        description: Desktop release run with tested Intel, Windows and media artifacts
+        type: string
+        required: true
+permissions:
+  actions: read
+  contents: read
+jobs:
+  portable:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Require a trusted main branch build from this repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.build_id }}
+        run: |
+          [[ "$RUN" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" > run.json
+          jq -e '.path == ".github/workflows/release.yml" and .head_branch == "main" and (.event == "push" or .event == "workflow_dispatch")' run.json
+          sha=$(jq -r .head_sha run.json)
+          git fetch --no-tags --depth=1 "https://github.com/$GITHUB_REPOSITORY.git" "$sha"
+          git diff --exit-code "$sha" HEAD -- studio.py artwork.py desktop.py index.html requirements.txt
+      - uses: actions/download-artifact@v7
+        with:
+          name: font
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.build_id }}
+      - run: python portable_mac.py arm64
+      - uses: actions/upload-artifact@v6
+        with:
+          name: portable-arm64
+          path: dist/*.zip
+          if-no-files-found: error
+          retention-days: 5
+  draft:
+    needs: portable
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: portable-arm64
+          path: release
+      - uses: actions/download-artifact@v7
+        with:
+          name: app-windows-2025
+          path: release
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.build_id }}
+      - uses: actions/download-artifact@v7
+        with:
+          name: app-macos-26-intel
+          path: release
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.build_id }}
+      - uses: actions/download-artifact@v7
+        with:
+          name: media
+          path: release
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.build_id }}
+      - name: Stage portable build for review
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cd release
+          test -s NepaliVideoStudio-Mac-Intel.zip
+          test -s NepaliVideoStudio-Mac-AppleSilicon.zip
+          test -s NepaliVideoStudio-Windows-x64.zip
+          sha256sum *.zip *.mp4 *.png *.srt > SHA256SUMS.txt
+          gh release create v1.0.0 --draft --target "$GITHUB_SHA" --title "Nepali Video Studio 1.0.0" --notes "Windows and Mac Intel tested. Apple Silicon cross-packaged, pending hardware verification." ./*
