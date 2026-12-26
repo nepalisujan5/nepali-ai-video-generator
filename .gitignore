@@ -9,3 +9,10 @@ exports/
 *.wav
 *.m4a
 *.srt
+build/
+dist/
+*.spec
+encoder.json
+release/
+NotoSansDevanagari-Bold.ttf
+FONT-LICENSE.txt
