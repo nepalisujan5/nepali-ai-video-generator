@@ -38,16 +38,48 @@ summary{cursor:pointer;color:var(--gold)}
 #demo{font-size:14px;padding:6px 12px}
 :focus-visible{outline:2px solid var(--gold)}
 @media(max-width:800px){.grid{grid-template-columns:1fr}section{padding:17px}main{padding:20px 4vw}.two{gap:7px}.row{gap:6px}select{font-size:14px;padding:9px 5px}}
+body{background:radial-gradient(ellipse at 74% -35%,#263349 0%,#0b111c 52%);min-height:100vh}
+main{max-width:1280px;padding-top:23px}
+section{box-shadow:0 12px 40px #0002;background:#141c2b;border-color:#2a354a}
+header{margin-bottom:20px}
+h1{font-size:26px}
+h2{font-size:21px;margin:0}
+.bar,.tools,.links{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.bar{justify-content:space-between;margin-bottom:12px}
+.tools button,.links a,.bar button{font-size:14px;padding:6px 12px;background:#1a2539}
+.links a{background:transparent;text-decoration:underline;text-underline-offset:4px;border:0;color:#d0dbe7}
+#stage{border:1px solid #364357}
+#stage img{max-height:370px}
+#caption{color:#e5e9f2;font-size:15px;text-align:center;padding:0 10px 12px;min-height:34px}
+#listen{color:var(--gold);font-size:15px}
+#clip{width:100%;height:38px;margin-top:8px}
+[hidden]{display:none!important}
+#installPanel{background:#282434;padding:16px;border:1px solid var(--gold);border-radius:14px;margin-bottom:18px}
+#install{margin-top:8px}
+#progress{width:100%;accent-color:var(--gold)}
+footer{margin:18px 0;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.badge{color:#82d8c6;background:#142d32;padding:5px 10px;font-size:13px;border-radius:20px;display:inline-flex;align-items:center;gap:8px}
+.badge:before{content:'';background:#72dbc2;width:7px;height:7px;border-radius:50%}
+textarea{min-height:202px;font-size:17px}
+input[type=file]::file-selector-button{background:#27344b;border:0;border-radius:6px;color:#eff4fd;padding:6px;margin-right:10px}
+nav{margin:10px 0}
+#quit{font-size:14px}
+#folder{overflow-wrap:anywhere}
+@media(max-width:600px){header{flex-wrap:wrap}h1{font-size:21px}.bar{gap:7px}.tools button{padding:5px 9px}#stage{min-height:120px}footer{gap:10px}}
 </style>
 <main>
 <header>
 <div class="row"><svg width="48" height="48" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="14" fill="#ffcd83"/><path d="M7 34 21 10l8 14 4-6 9 16Z" fill="#162137"/><path d="m18 18 5 4-6 1Z" fill="#ffcd83"/></svg>
 <div><mark>NEPALI AI VIDEO GENERATOR</mark><h1>नेपाली भिडियो स्टुडियो</h1></div></div>
-<button id="demo">नमुना</button>
+<div class="tools"><span class="badge">स्थानीय स्टुडियो · v1.0</span><button id="quit" hidden>बन्द गर्नुहोस्</button></div>
 </header>
+<div id="installPanel" hidden>भिडियो बनाउन FFmpeg चाहिन्छ। यस कम्प्युटरमा भेटिएन। <br>
+<button id="install">PyPI बाट FFmpeg डाउनलोड गर्नुहोस्</button><span id="installState" role="status"></span></div>
 <div class="grid">
 <section>
-<h2>कथा लेख्नुहोस्</h2>
+<div class="bar"><h2>कथा लेख्नुहोस्</h2>
+<div class="tools"><button id="demo">नमुना</button><button id="import">खोल्नुहोस्</button><button id="save">सेभ गर्नुहोस्</button></div></div>
+<input type="file" id="source" accept=".txt,text/plain" hidden>
 <details><summary>विषयबाट AI मस्यौदा बनाउनुहोस्</summary>
 <label for="topic">विषय</label>
 <div class="row"><input id="topic" maxlength="180" placeholder="पुरानो गाउँको सम्झना"><button id="draft">लेख्नुहोस्</button></div>
@@ -62,7 +94,7 @@ summary{cursor:pointer;color:var(--gold)}
 <div><label for="voice">आवाज</label>
 <select id="voice"><option value="silent">आवाज बिना</option><option value="sagar">सागर · AI</option><option value="hemkala">हेमकला · AI</option><option value="file">आफ्नै रेकर्डिङ</option></select></div>
 </div>
-<p class="note" id="privacy" hidden>AI आवाज छान्दा भिडियो बनाउने बेला स्क्रिप्ट Microsoft को अनलाइन सेवामा पठाइन्छ।</p>
+<p class="note" id="privacy" hidden>आवाज सुन्दा यो दृश्यको पाठ र भिडियो बनाउँदा पूरै स्क्रिप्ट Microsoft को सेवामा पठाइन्छ।</p>
 <div id="upload" hidden><label for="audio">रेकर्डिङ · MP3, WAV, M4A</label><input id="audio" type="file" accept="audio/*"></div>
 <label for="photos">आफ्ना फोटो <small> · ऐच्छिक</small></label>
 <input id="photos" type="file" multiple accept="image/png,image/jpeg,image/webp">
@@ -70,18 +102,24 @@ summary{cursor:pointer;color:var(--gold)}
 <div id="notice" role="alert"></div>
 </section>
 <section>
-<h2>दृश्य हेर्नुहोस्</h2>
+<div class="bar"><h2>दृश्य हेर्नुहोस्</h2><small id="duration"></small></div>
 <div id="stage"><img id="image" alt="दृश्यको झलक"></div>
 <nav><button id="prev" aria-label="अघिल्लो दृश्य">←</button><small id="count" aria-live="polite"></small><button id="next" aria-label="अर्को दृश्य">→</button></nav>
+<div id="caption"></div>
+<div id="sample" hidden><button id="listen">▶ यो दृश्यको आवाज सुन्नुहोस्</button>
+<audio id="clip" controls hidden></audio></div>
 <div class="two">
 <div><label for="ratio">आकार</label><select id="ratio"><option value="wide">YouTube · 16:9</option><option value="tall">Shorts · 9:16</option></select></div>
 <div><label for="quality">गुणस्तर</label><select id="quality"><option value="360">360p</option><option value="720" selected>720p HD</option><option value="1080">1080p Full HD</option></select></div>
 </div>
 <button id="render">भिडियो बनाउनुहोस्</button>
-<p id="status" role="status"></p><div id="results"></div>
-<p class="note">भिडियो र सबटाइटल तपाईंको कम्प्युटरमा exports फोल्डरभित्र सेभ हुन्छन्।</p>
+<progress id="progress" hidden></progress><p id="status" role="status"></p><div id="results"></div>
+<p class="note">भिडियो र सबटाइटल यहाँ सेभ हुन्छन्। <span id="folder">exports/</span></p>
 </section>
 </div>
+<footer><small>MP4 · H.264 &nbsp; / &nbsp; 24 FPS &nbsp; / &nbsp; SRT</small>
+<div class="links"><a href="https://github.com/nepalisujan5/nepali-ai-video-generator/issues/new?template=feedback.yml" target="_blank" rel="noopener noreferrer">सुझाव वा समस्या पठाउनुहोस् ↗</a>
+<a href="https://github.com/nepalisujan5/nepali-ai-video-generator" target="_blank" rel="noopener noreferrer">GitHub ↗</a></div></footer>
 </main>
 <script>
 const $ = id => document.getElementById(id);
@@ -111,7 +149,11 @@ function files(){
     throw Error('कृपया फोटो र अडियोको आकार घटाउनुहोस्।');
   return {photos,audio};
 }
+function clearAudio(){
+  $('clip').pause();$('clip').removeAttribute('src');$('clip').hidden=true;
+}
 async function preview(){
+  clearAudio();
   const id=++revision;
   $('notice').textContent='';
   try{
@@ -122,8 +164,11 @@ async function preview(){
     if(id!==revision)return;
     $('image').src='data:image/jpeg;base64,'+data.image;
     count=data.count; index=data.index;
+    $('caption').textContent=data.line;
+    $('duration').textContent=$('voice').value==='silent'?'करिब '+data.seconds+' सेकेन्ड':'आवाजअनुसार अवधि';
+    $('prev').disabled=index===0;$('next').disabled=index+1===count;
     $('count').textContent='दृश्य '+(index+1)+' / '+count;
-  }catch(e){if(id===revision){$('notice').textContent=e.message;$('image').removeAttribute('src');$('count').textContent='';}}
+  }catch(e){if(id===revision){$('notice').textContent=e.message;$('image').removeAttribute('src');$('count').textContent='';$('caption').textContent='';$('duration').textContent='';}}
 }
 function replaceScript(text){
   if(!$('script').value.trim()||confirm('अहिलेको स्क्रिप्ट हटाएर नयाँ राख्ने हो?')){
@@ -135,6 +180,8 @@ for(const name of ['theme','ratio','photos'])$(name).onchange=preview;
 $('voice').onchange=()=>{
   $('privacy').hidden=!['sagar','hemkala'].includes($('voice').value);
   $('upload').hidden=$('voice').value!=='file';
+  $('sample').hidden=$('privacy').hidden;
+  preview();
 };
 $('prev').onclick=()=>{index=Math.max(0,index-1);preview();};
 $('next').onclick=()=>{index=Math.max(0,Math.min(count-1,index+1));preview();};
@@ -146,7 +193,7 @@ $('draft').onclick=async()=>{
   finally{$('draft').disabled=false;}
 };
 $('render').onclick=async()=>{
-  $('render').disabled=true;$('results').replaceChildren();$('status').textContent='तयारी हुँदैछ…';
+  $('progress').hidden=false;$('render').disabled=true;$('results').replaceChildren();$('status').textContent='तयारी हुँदैछ…';
   try{
     const {photos,audio}=files();
     const data=settings();
@@ -165,8 +212,49 @@ $('render').onclick=async()=>{
       break;
     }
   }catch(e){$('status').textContent=e.message;}
-  finally{$('render').disabled=false;}
+  finally{$('render').disabled=false;$('progress').hidden=true;}
 };
-$('demo').click();
+$('save').onclick=()=>{
+  const url=URL.createObjectURL(new Blob([$('script').value],{type:'text/plain;charset=utf-8'}));
+  const link=document.createElement('a'); link.download='nepali-story.txt';link.href=url;link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),2000);
+};
+$('import').onclick=()=>$('source').click();
+$('source').onchange=async()=>{
+  const file=$('source').files[0]; if(!file)return;
+  $('source').value='';
+  if(file.size>50000){$('notice').textContent='छोटो TXT फाइल छान्नुहोस्।';return;}
+  replaceScript(await file.text());
+};
+$('listen').onclick=async()=>{
+  const current=revision;
+  $('listen').disabled=true;$('notice').textContent='आवाज तयार हुँदैछ…';
+  try{
+    const audio=await api('listen',{...settings(),index});
+    if(current!==revision)return;
+    $('clip').src='data:audio/mpeg;base64,'+audio.mp3;$('clip').hidden=false;
+    $('notice').textContent='';await $('clip').play().catch(()=>{});
+  }catch(e){$('notice').textContent=e.message;}
+  finally{$('listen').disabled=false;}
+};
+$('install').onclick=async()=>{
+  $('install').disabled=true;$('installState').textContent=' डाउनलोड हुँदैछ…';
+  try{
+    const r=await api('install-encoder',{});
+    if(r.ready)$('installPanel').hidden=true;
+  }catch(e){$('installState').textContent=' '+e.message;}
+  finally{$('install').disabled=false;}
+};
+$('quit').onclick=async()=>{
+  if(!confirm('स्क्रिप्ट सेभ गर्नुभयो? स्टुडियो बन्द गर्ने हो?'))return;
+  try{await api('quit',{});document.querySelector('main').textContent='स्टुडियो बन्द भयो। यो ट्याब बन्द गर्नुहोस्।';}
+  catch(e){$('notice').textContent=e.message;}
+};
+api('demo').then(info=>{
+  $('quit').hidden=!info.desktop;
+  $('folder').textContent=info.desktop?'NepaliVideoStudio/exports/':'exports/';
+  $('installPanel').hidden=!info.desktop||info.ready;
+  if(!$('script').value)replaceScript(info.script);
+}).catch(e=>$('notice').textContent=e.message);
 </script>
 </html>
