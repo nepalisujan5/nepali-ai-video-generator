@@ -1,0 +1,46 @@
+name: "प्रतिक्रिया · Creator feedback"
+description: "Help improve the Nepali editor, speech and video export."
+title: "[Studio] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for trying Nepali Video Studio. नेपाली वा अंग्रेजीमा लेख्नुहोस्।
+        This report will be public. व्यक्तिगत विवरण, निजी स्क्रिप्ट वा API key नराख्नुहोस्।
+  - type: dropdown
+    id: platform
+    attributes:
+      label: "कुन कम्प्युटरमा चलाउनुभयो? · Platform"
+      options:
+        - Windows
+        - Mac with Intel
+        - Mac with Apple Silicon
+        - Linux
+        - Other or unsure
+    validations:
+      required: true
+  - type: dropdown
+    id: feature
+    attributes:
+      label: "कुन भागको बारेमा हो? · Feature"
+      options:
+        - Installation
+        - Script or AI draft
+        - Nepali pronunciation
+        - Captions or typography
+        - Photos or video export
+        - Suggestion or success story
+    validations:
+      required: true
+  - type: textarea
+    id: experience
+    attributes:
+      label: "के भयो र के सुधार गर्न सकिन्छ? · Experience and suggestions"
+      description: "What did you try, what happened, and what did you expect? Include your app version."
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: "सार्वजनिक उदाहरण · Optional example"
+      description: "For speech or caption issues, include a short example sentence you can share publicly."
