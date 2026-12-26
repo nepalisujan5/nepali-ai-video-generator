@@ -1,27 +1,35 @@
 """Nepali AI Video Generator. Local editor, offline renderer and optional AI."""
 import argparse
 import base64
+import hashlib
 import io
 import json
 import math
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
+import time
+import zipfile
 import threading
 import uuid
 import wave
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.request import build_opener, ProxyHandler, Request
+from urllib.request import build_opener, ProxyHandler, Request, urlopen
 
 from PIL import Image, ImageOps
 
 from artwork import PALETTES, captions, landscape
 
 ROOT = Path(__file__).resolve().parent
-OUTPUT = ROOT / "exports"
+FROZEN = getattr(sys, "frozen", False)
+OUTPUT = Path.home() / "NepaliVideoStudio" / "exports" if FROZEN else ROOT / "exports"
+ENCODER = Path.home() / ".nepali-video-studio" / ("ffmpeg.exe" if sys.platform == "win32" else "ffmpeg")
+WHEEL_INFO = ROOT / "encoder.json"
+VERSION = "1.0.0"
 FPS = 24
 RATE = 24000
 VOICES = {"sagar": "ne-NP-SagarNeural", "hemkala": "ne-NP-HemkalaNeural"}
@@ -75,9 +83,60 @@ def draft(topic):
     return content
 
 
+def encoder():
+    system = shutil.which("ffmpeg")
+    if system:
+        return system
+    if FROZEN:
+        if ENCODER.is_file():
+            return str(ENCODER)
+        for folder in ("/usr/local/bin", "/opt/homebrew/bin"):
+            if sys.platform == "darwin" and (Path(folder)/"ffmpeg").is_file():
+                return str(Path(folder)/"ffmpeg")
+        return None
+    try:
+        from imageio_ffmpeg import get_ffmpeg_exe
+        return get_ffmpeg_exe()
+    except (ImportError, RuntimeError):
+        return None
+
+
+def install_encoder():
+    """Fetch only the exact platform wheel recorded when building this desktop app."""
+    if not FROZEN or not WHEEL_INFO.exists() or encoder():
+        raise ValueError("FFmpeg installation unavailable or already complete.")
+    spec = json.loads(WHEEL_INFO.read_text(encoding="utf-8"))
+    if not spec["url"].startswith("https://files.pythonhosted.org/"):
+        raise ValueError("Unexpected wheel origin")
+    ENCODER.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=ENCODER.parent) as folder:
+        tmp = Path(folder)
+        archive = tmp/"wheel.zip"
+        digest = hashlib.sha256()
+        import ssl
+        import certifi
+        ctx = ssl.create_default_context(cafile=certifi.where())
+        with urlopen(spec["url"], context=ctx, timeout=90) as response, archive.open("wb") as target:
+            while chunk := response.read(1024*1024):
+                digest.update(chunk)
+                target.write(chunk)
+        if digest.hexdigest() != spec["sha256"]:
+            raise ValueError("FFmpeg download does not match the release.")
+        with zipfile.ZipFile(archive) as wheel:
+            files = [n for n in wheel.namelist() if n.startswith("imageio_ffmpeg/binaries/ffmpeg-")]
+            if len(files) != 1:
+                raise ValueError("Unexpected FFmpeg archive")
+            with wheel.open(files[0]) as src, (tmp/"binary").open("wb") as dst:
+                shutil.copyfileobj(src, dst)
+        (tmp/"binary").chmod(0o755)
+        (tmp/"binary").replace(ENCODER)
+
+
 def ffmpeg(*args):
-    cmd = ["ffmpeg", "-nostdin", "-v", "error", "-y", *map(str, args)]
-    subprocess.run(cmd, check=True, timeout=1200)
+    cmd = [encoder(), "-nostdin", "-v", "error", "-y", *map(str, args)]
+    subprocess.run(cmd, check=True, timeout=1200, stdin=subprocess.DEVNULL,
+                   stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+                   creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
 
 
 def wav(source, target):
@@ -105,13 +164,26 @@ def timing(lines, samples=None):
     return [b-a for a,b in zip(ends, ends[1:])]
 
 
-def narration(lines, voice, folder, progress):
+def synthesize(line, voice, clip):
     if voice not in VOICES:
         raise ValueError("Unknown voice")
     try:
         import edge_tts
     except ImportError as exc:
         raise ValueError("AI आवाजका लागि pip install edge-tts चलाउनुहोस्।") from exc
+    for attempt in range(2):
+        try:
+            edge_tts.Communicate(line, VOICES[voice], rate="-5%").save_sync(str(clip))
+            if clip.stat().st_size > 512:
+                return
+        except Exception as exc:
+            if attempt:
+                raise RuntimeError("आवाज आएन। इन्टरनेट जाँच्नुहोस् वा आफ्नो रेकर्डिङ छान्नुहोस्।") from exc
+        time.sleep(1)
+    raise RuntimeError("सेवाबाट खाली अडियो प्राप्त भयो।")
+
+
+def narration(lines, voice, folder, progress):
     frames = []
     path = folder / "voice.wav"
     with wave.open(str(path), "wb") as track:
@@ -119,10 +191,7 @@ def narration(lines, voice, folder, progress):
         for i, line in enumerate(lines):
             progress(f"आवाज {i+1} / {len(lines)}")
             clip, pcm = folder / "line.mp3", folder / "line.wav"
-            try:
-                edge_tts.Communicate(line, VOICES[voice], rate="-5%").save_sync(str(clip))
-            except Exception as exc:
-                raise RuntimeError("AI आवाज प्राप्त भएन। इन्टरनेट जाँच्नुहोस् वा आफ्नै अडियो राख्नुहोस्।") from exc
+            synthesize(line, voice, clip)
             n = wav(clip, pcm)
             count = math.ceil(n*FPS/RATE) + 9
             frames.append(count)
@@ -161,7 +230,7 @@ def background(size, theme, index, photos):
 
 def render(script, out, *, theme="auto", quality=720, vertical=False, voice="silent",
            recording=None, photos=(), progress=print):
-    if not shutil.which("ffmpeg"):
+    if not encoder():
         raise RuntimeError("FFmpeg भेटिएन। README हेर्नुहोस्।")
     lines = scenes(script)
     if quality not in (360, 720, 1080):
@@ -251,7 +320,8 @@ class Editor(BaseHTTPRequestHandler):
         if self.path == "/":
             return self.send_bytes((ROOT/"index.html").read_bytes(), "text/html; charset=utf-8")
         if self.path == "/demo":
-            return self.json({"script": DEMO})
+            return self.json({"script": DEMO, "version": VERSION, "desktop": FROZEN,
+                              "ready": bool(encoder()), "folder": str(OUTPUT)})
         if self.path == "/status":
             return self.json(self.server.state.copy())
         if re.fullmatch(r"/[0-9a-f]{32}\.(mp4|srt)", self.path):
@@ -275,6 +345,23 @@ class Editor(BaseHTTPRequestHandler):
             if not 0 < length <= 86*1024*1024:
                 return self.json({"error": "फाइलको आकार घटाउनुहोस्।"}, 413)
             data = json.loads(self.rfile.read(length))
+            if self.path == "/install-encoder":
+                if self.headers.get("Origin") != "http://" + self.headers["Host"]:
+                    return self.send_error(403)
+                install_encoder()
+                return self.json({"ready": bool(encoder())})
+            if self.path == "/quit" and FROZEN:
+                if self.server.busy.locked():
+                    return self.json({"error": "भिडियो बनिरहेको छ।"}, 409)
+                self.json({"closed": True})
+                threading.Thread(target=self.server.shutdown).start()
+                return
+            if self.path == "/listen":
+                line = scenes(data["script"])[int(data["index"])]
+                with tempfile.TemporaryDirectory() as tmp:
+                    clip = Path(tmp)/"listen.mp3"
+                    synthesize(line, data["voice"], clip)
+                    return self.json({"mp3": base64.b64encode(clip.read_bytes()).decode()})
             if self.path == "/preview":
                 lines = scenes(data["script"])
                 index = max(0, min(len(lines)-1, int(data["index"])))
@@ -284,7 +371,8 @@ class Editor(BaseHTTPRequestHandler):
                 im.alpha_composite(captions(size, lines[index]))
                 buf = io.BytesIO()
                 im.convert("RGB").save(buf, "JPEG", quality=89)
-                return self.json({"count": len(lines), "index": index,
+                return self.json({"count": len(lines), "index": index, "line": lines[index],
+                                  "seconds": round(sum(timing(lines))/FPS),
                                   "image": base64.b64encode(buf.getvalue()).decode()})
             if self.path == "/draft":
                 return self.json({"script": draft(data["topic"])})
@@ -317,7 +405,8 @@ def serve(port, launch):
         server.state = {}
         server.busy = threading.Lock()
         url = f"http://127.0.0.1:{server.server_port}"
-        print(url, flush=True)
+        if sys.stdout:
+            print(url, flush=True)
         if launch:
             webbrowser.open(url)
         try:
@@ -339,7 +428,7 @@ if __name__ == "__main__":
     audio = parser.add_mutually_exclusive_group()
     audio.add_argument("--voice", choices=["silent", *VOICES], default="silent")
     audio.add_argument("--recording", type=Path)
-    parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--port", type=int, default=0 if FROZEN else 8765)
     parser.add_argument("--no-browser", action="store_true")
     args = parser.parse_args()
     if args.demo or args.script:
