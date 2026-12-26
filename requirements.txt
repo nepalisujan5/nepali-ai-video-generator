@@ -1,3 +1,5 @@
 Pillow>=11.3,<14
 edge-tts>=7.4.3,<8
 imageio-ffmpeg==0.6.0
+uharfbuzz>=0.50,<1
+freetype-py==2.5.1
