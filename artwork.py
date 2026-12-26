@@ -2,6 +2,7 @@
 import math
 import os
 import random
+from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont, ImageOps, features
 
@@ -12,9 +13,46 @@ PALETTES = {
 }
 
 
+class ShapedFont:
+    """HarfBuzz + FreeType fallback for left-to-right Nepali on systems without RAQM."""
+    def __init__(self, path, size):
+        import freetype
+        import uharfbuzz as hb
+        self.hb = hb
+        self.text = hb.Font(hb.Face(Path(path).read_bytes()))
+        self.text.scale = (size*64, size*64)
+        self.raster = freetype.Face(str(path))
+        self.raster.set_pixel_sizes(0, size)
+        self.size = size
+
+    def glyphs(self, line):
+        buf = self.hb.Buffer()
+        buf.add_str(line)
+        buf.guess_segment_properties()
+        self.hb.shape(self.text, buf)
+        return list(zip(buf.glyph_infos, buf.glyph_positions))
+
+    def getlength(self, line):
+        return sum(pos.x_advance for _, pos in self.glyphs(line))/64
+
+    def draw(self, layer, line, cx, cy):
+        from freetype import FT_LOAD_RENDER
+        x = cx - self.getlength(line)/2
+        y = cy + self.size*.32
+        for info, pos in self.glyphs(line):
+            self.raster.load_glyph(info.codepoint, FT_LOAD_RENDER)
+            glyph = self.raster.glyph
+            bitmap = glyph.bitmap
+            if bitmap.width and bitmap.rows:
+                mask = Image.frombytes("L", (bitmap.width, bitmap.rows), bytes(bitmap.buffer),
+                                       "raw", "L", bitmap.pitch)
+                px = round(x + pos.x_offset/64 + glyph.bitmap_left)
+                py = round(y - pos.y_offset/64 - glyph.bitmap_top)
+                layer.paste("#fffaf0", (px,py,px+bitmap.width,py+bitmap.rows), mask)
+            x += pos.x_advance/64
+
+
 def font(size):
-    if not features.check("raqm"):
-        raise RuntimeError("Install a Pillow wheel with libraqm for Devanagari shaping.")
     candidates = [
         os.getenv("NEPALI_FONT"), "NotoSansDevanagari-Bold.ttf",
         "/System/Library/Fonts/Supplemental/Devanagari Sangam MN.ttc",
@@ -24,7 +62,8 @@ def font(size):
     ]
     for path in filter(None, candidates):
         try:
-            return ImageFont.truetype(path, size)
+            face = ImageFont.truetype(path, size)
+            return face if features.check("raqm") else ShapedFont(face.path, size)
         except OSError:
             pass
     raise RuntimeError("Install Noto Sans Devanagari Bold or set NEPALI_FONT to its path.")
@@ -116,7 +155,10 @@ def captions(size, text):
         d.line((0,j,w,j), fill=(5, 11, 25, alpha))
     d.rounded_rectangle((w*.472, y-pts*.45, w*.528, y-pts*.37), radius=3, fill="#ffd68a")
     for line in lines:
-        d.text((w/2,y+gap*.56), line, font=face, anchor="mm", fill="#fffaf0",
-               stroke_width=max(1, pts//45), stroke_fill="#142035")
+        if isinstance(face, ShapedFont):
+            face.draw(layer, line, w/2, y+gap*.56)
+        else:
+            d.text((w/2,y+gap*.56), line, font=face, anchor="mm", fill="#fffaf0",
+                   stroke_width=max(1, pts//45), stroke_fill="#142035")
         y += gap
     return layer
