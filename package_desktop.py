@@ -10,7 +10,11 @@ from urllib.request import urlopen
 
 
 def check_call(*args):
-    subprocess.run(list(map(str, args)), check=True, timeout=360)
+    try:
+        subprocess.run(list(map(str, args)), check=True, timeout=360)
+    finally:
+        if "--self-test" in args and Path("smoke.log").exists():
+            print(Path("smoke.log").read_text(encoding="utf-8").encode("ascii","backslashreplace").decode())
 
 
 def prepare_encoder():
@@ -36,7 +40,8 @@ def build():
     mac = sys.platform == "darwin"
     name = "NepaliVideoStudio"
     spec = ["--name", name, "--noconfirm", "--windowed", "--onedir", "--noupx",
-            "--exclude-module", "imageio_ffmpeg", "--collect-data", "certifi"]
+            "--exclude-module", "imageio_ffmpeg", "--collect-data", "certifi", "--collect-all", "uharfbuzz",
+            "--collect-all", "freetype"]
     for file in ("index.html","encoder.json","NotoSansDevanagari-Bold.ttf","FONT-LICENSE.txt","LICENSE"):
         spec.extend(["--add-data", f"{file}:."])
     check_call(sys.executable, "-m", "PyInstaller", *spec, "desktop.py")
