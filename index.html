@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="ne">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>नेपाली भिडियो स्टुडियो</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--ink:#f6f4ef;--muted:#a9b5c8;--line:#303747;--bg:#111622;--gold:#ffcd83}
+body{margin:0;background:#0a0e17;color:var(--ink);font:16px/1.65 "Noto Sans Devanagari","Kohinoor Devanagari",system-ui,sans-serif}
+main{max-width:1160px;margin:auto;padding:28px 4vw}
+header,.row,nav{display:flex;align-items:center;gap:12px}
+header,nav{justify-content:space-between}
+header{margin-bottom:28px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(20px,3vw,27px);line-height:1.35}
+h2{font-size:19px;margin:0 0 16px}
+small,.note{font-size:14px;color:var(--muted)}
+mark{color:var(--gold);background:none;letter-spacing:2px;font:700 11px system-ui}
+.grid{display:grid;grid-template-columns:1fr 1.08fr;gap:22px;align-items:start}
+section{padding:24px;border:1px solid var(--line);border-radius:20px;background:var(--bg);min-width:0}
+textarea,select,button,input,a{border-radius:10px;padding:10px 13px;border:1px solid var(--line);font:inherit;background:#0a0f19;color:inherit;max-width:100%;min-width:0}
+input,select,textarea{width:100%}
+textarea{resize:vertical;min-height:188px;line-height:1.85}
+input[type=file]{font:13px system-ui;padding:9px}
+button,a,input::file-selector-button{cursor:pointer;font-weight:600;background:#242e41;white-space:nowrap;text-decoration:none}
+button:hover,a:hover{border-color:var(--gold)}
+button:disabled{opacity:.5;cursor:progress}
+label{display:block;color:#dbdfeb;font-weight:550;margin:16px 0 6px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#stage{min-height:180px;display:grid;place-items:center;background:#060a11;border-radius:12px;overflow:hidden}
+img{display:block;max-height:405px;width:100%;object-fit:contain}
+nav{margin:12px 0 20px}
+nav button{padding:4px 15px}
+#render{background:var(--gold);color:#241b0e;width:100%;margin:16px 0 8px;padding:12px}
+#notice,#status{color:var(--gold);font-size:15px;overflow-wrap:anywhere}
+#results{margin-top:12px;display:flex;gap:10px;flex-wrap:wrap}
+summary{cursor:pointer;color:var(--gold)}
+#demo{font-size:14px;padding:6px 12px}
+:focus-visible{outline:2px solid var(--gold)}
+@media(max-width:800px){.grid{grid-template-columns:1fr}section{padding:17px}main{padding:20px 4vw}.two{gap:7px}.row{gap:6px}select{font-size:14px;padding:9px 5px}}
+</style>
+<main>
+<header>
+<div class="row"><svg width="48" height="48" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="14" fill="#ffcd83"/><path d="M7 34 21 10l8 14 4-6 9 16Z" fill="#162137"/><path d="m18 18 5 4-6 1Z" fill="#ffcd83"/></svg>
+<div><mark>NEPALI AI VIDEO GENERATOR</mark><h1>नेपाली भिडियो स्टुडियो</h1></div></div>
+<button id="demo">नमुना</button>
+</header>
+<div class="grid">
+<section>
+<h2>कथा लेख्नुहोस्</h2>
+<details><summary>विषयबाट AI मस्यौदा बनाउनुहोस्</summary>
+<label for="topic">विषय</label>
+<div class="row"><input id="topic" maxlength="180" placeholder="पुरानो गाउँको सम्झना"><button id="draft">लेख्नुहोस्</button></div>
+<p class="note">GPT4All को स्थानीय सर्भर चाहिन्छ। मस्यौदा सम्पादन गरेर तथ्य जाँच्नुहोस्।</p>
+</details>
+<label for="script">स्क्रिप्ट</label>
+<textarea id="script" maxlength="12000" placeholder="आफ्नो नेपाली कथा यहाँ लेख्नुहोस्…" spellcheck="false"></textarea>
+<p class="note">हरेक नयाँ हरफ वा वाक्यबाट नयाँ दृश्य सुरु हुन्छ।</p>
+<div class="two">
+<div><label for="theme">पृष्ठभूमि</label>
+<select id="theme"><option value="auto">बदलिँदो आकाश</option><option value="dawn">सुनौलो साँझ</option><option value="night">जुनेली रात</option><option value="mist">बिहानी कुहिरो</option></select></div>
+<div><label for="voice">आवाज</label>
+<select id="voice"><option value="silent">आवाज बिना</option><option value="sagar">सागर · AI</option><option value="hemkala">हेमकला · AI</option><option value="file">आफ्नै रेकर्डिङ</option></select></div>
+</div>
+<p class="note" id="privacy" hidden>AI आवाज छान्दा भिडियो बनाउने बेला स्क्रिप्ट Microsoft को अनलाइन सेवामा पठाइन्छ।</p>
+<div id="upload" hidden><label for="audio">रेकर्डिङ · MP3, WAV, M4A</label><input id="audio" type="file" accept="audio/*"></div>
+<label for="photos">आफ्ना फोटो <small> · ऐच्छिक</small></label>
+<input id="photos" type="file" multiple accept="image/png,image/jpeg,image/webp">
+<p class="note">छानेका फोटो क्रमैसँग दोहोरिन्छन्। बढीमा २४ फोटो र कुल ६० MB।</p>
+<div id="notice" role="alert"></div>
+</section>
+<section>
+<h2>दृश्य हेर्नुहोस्</h2>
+<div id="stage"><img id="image" alt="दृश्यको झलक"></div>
+<nav><button id="prev" aria-label="अघिल्लो दृश्य">←</button><small id="count" aria-live="polite"></small><button id="next" aria-label="अर्को दृश्य">→</button></nav>
+<div class="two">
+<div><label for="ratio">आकार</label><select id="ratio"><option value="wide">YouTube · 16:9</option><option value="tall">Shorts · 9:16</option></select></div>
+<div><label for="quality">गुणस्तर</label><select id="quality"><option value="360">360p</option><option value="720" selected>720p HD</option><option value="1080">1080p Full HD</option></select></div>
+</div>
+<button id="render">भिडियो बनाउनुहोस्</button>
+<p id="status" role="status"></p><div id="results"></div>
+<p class="note">भिडियो र सबटाइटल तपाईंको कम्प्युटरमा exports फोल्डरभित्र सेभ हुन्छन्।</p>
+</section>
+</div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let index=0, count=0, revision=0, timer;
+async function api(path, body) {
+  const res=await fetch('/'+path, body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});
+  const data=await res.json();
+  if (data.error) throw Error(data.error);
+  return data;
+}
+function encode(file) {
+  return new Promise((resolve,reject)=>{
+    const reader=new FileReader();
+    reader.onload=()=>resolve(reader.result.split(',')[1]);
+    reader.onerror=()=>reject(Error('फाइल पढ्न सकिएन।'));
+    reader.readAsDataURL(file);
+  });
+}
+function settings(){
+  return {script:$('script').value,theme:$('theme').value,vertical:$('ratio').value==='tall',
+          quality:$('quality').value,voice:$('voice').value};
+}
+function files(){
+  const photos=Array.from($('photos').files);
+  const audio=$('voice').value==='file'?$('audio').files[0]:null;
+  if(photos.length>24||photos.reduce((sum,f)=>sum+f.size,audio?.size||0)>60*1024*1024)
+    throw Error('कृपया फोटो र अडियोको आकार घटाउनुहोस्।');
+  return {photos,audio};
+}
+async function preview(){
+  const id=++revision;
+  $('notice').textContent='';
+  try{
+    const {photos}=files();
+    const params={...settings(),index};
+    if(photos.length)params.photo=await encode(photos[index%photos.length]);
+    const data=await api('preview',params);
+    if(id!==revision)return;
+    $('image').src='data:image/jpeg;base64,'+data.image;
+    count=data.count; index=data.index;
+    $('count').textContent='दृश्य '+(index+1)+' / '+count;
+  }catch(e){if(id===revision){$('notice').textContent=e.message;$('image').removeAttribute('src');$('count').textContent='';}}
+}
+function replaceScript(text){
+  if(!$('script').value.trim()||confirm('अहिलेको स्क्रिप्ट हटाएर नयाँ राख्ने हो?')){
+    $('script').value=text;index=0;preview();
+  }
+}
+$('script').oninput=()=>{index=0;clearTimeout(timer);timer=setTimeout(preview,350);};
+for(const name of ['theme','ratio','photos'])$(name).onchange=preview;
+$('voice').onchange=()=>{
+  $('privacy').hidden=!['sagar','hemkala'].includes($('voice').value);
+  $('upload').hidden=$('voice').value!=='file';
+};
+$('prev').onclick=()=>{index=Math.max(0,index-1);preview();};
+$('next').onclick=()=>{index=Math.max(0,Math.min(count-1,index+1));preview();};
+$('demo').onclick=async()=>{try{replaceScript((await api('demo')).script);}catch(e){$('notice').textContent=e.message;}};
+$('draft').onclick=async()=>{
+  $('draft').disabled=true;$('notice').textContent='GPT4All ले लेख्दैछ…';
+  try{const data=await api('draft',{topic:$('topic').value});$('notice').textContent='';replaceScript(data.script);}
+  catch(e){$('notice').textContent=e.message;}
+  finally{$('draft').disabled=false;}
+};
+$('render').onclick=async()=>{
+  $('render').disabled=true;$('results').replaceChildren();$('status').textContent='तयारी हुँदैछ…';
+  try{
+    const {photos,audio}=files();
+    const data=settings();
+    if(data.voice==='file'&&!audio)throw Error('रेकर्डिङ छान्नुहोस्।');
+    data.photos=await Promise.all(photos.map(encode));
+    if(audio)data.recording=await encode(audio);
+    await api('render',data);
+    while(true){
+      await new Promise(resolve=>setTimeout(resolve,900));
+      const state=await api('status');$('status').textContent=state.message;
+      if(!state.file)continue;
+      for(const type of ['mp4','srt']){
+        const a=document.createElement('a');a.href='/'+state.file+'.'+type;
+        a.textContent='↓ '+type.toUpperCase();a.download='';$('results').append(a);
+      }
+      break;
+    }
+  }catch(e){$('status').textContent=e.message;}
+  finally{$('render').disabled=false;}
+};
+$('demo').click();
+</script>
+</html>
